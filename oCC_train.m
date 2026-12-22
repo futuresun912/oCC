@@ -47,6 +47,8 @@ function model = oCC_train(X,Y,opts,ensemble)
 %   regularize label cutoffs and normalize high-count indicator
 %   scores within the selected masks. The cutoffs use validation
 %   rows or out-of-bag scores only when calibration is enabled.
+%   v13=true requires V12. Calibrate rare labels using training-only
+%   scores and use smaller masks for poorly supported responses.
 %   standardize='auto' rescales severely unbalanced predictor columns.
 if nargin<3, opts = struct(); end
 if nargin<4, ensemble=false; end
@@ -54,7 +56,7 @@ validateattributes(ensemble,{'logical','numeric'},{'real','binary','scalar'});
 defaults = struct('k',.8,'M',.8,'dim',1,'kmax',0,'alg','cos', ...
     'm',10,'per_F',.5,'per_N',.75,'seed',1,'C',1,'maxIter',40, ...
     'tol',1e-5,'standardize','auto','solver','svm','ridgeThreshold',.3,'calibrate',false, ...
-    'orderBoost',0,'conditionalWeight',0,'enhance',false,'v4',false,'shared',false,'v5',false,'v6',false,'v7',false,'v8',false,'v9',false,'v10',false,'v11',false,'v12',false,'maskCosine',false,'equalCost',false,'softParents',false,'nodeMargin',true,'precisionGuard',true);
+    'orderBoost',0,'conditionalWeight',0,'enhance',false,'v4',false,'shared',false,'v5',false,'v6',false,'v7',false,'v8',false,'v9',false,'v10',false,'v11',false,'v12',false,'v13',false,'maskCosine',false,'equalCost',false,'softParents',false,'nodeMargin',true,'precisionGuard',true);
 if ensemble, defaults.alg = 'random'; end
 
 keys = fieldnames(defaults);
@@ -69,7 +71,7 @@ for j=1:numel(keys)
         opts.alg = validatestring(opts.alg,{'cos','random'});
     elseif strcmp(key,'solver')
         opts.solver = validatestring(opts.solver,{'svm','ridge'});
-    elseif any(strcmp(key,{'calibrate','enhance','v4','shared','v5','v6','v7','v8','v9','v10','v11','v12','maskCosine','equalCost','nodeMargin','precisionGuard','softParents'}))
+    elseif any(strcmp(key,{'calibrate','enhance','v4','shared','v5','v6','v7','v8','v9','v10','v11','v12','v13','maskCosine','equalCost','nodeMargin','precisionGuard','softParents'}))
         validateattributes(opts.(key),{'numeric','logical'},{'real','scalar','binary'});
     elseif strcmp(key,'standardize')
         if ischar(opts.standardize) || isstring(opts.standardize)
@@ -114,6 +116,9 @@ if opts.equalCost && ~opts.v11
 end
 if opts.maskCosine && ~opts.v11
     error('oCC:Options','maskCosine requires v11=true.');
+end
+if opts.v13 && ~opts.v12
+    error('oCC:Options','v13 requires v12=true.');
 end
 if opts.v12 && ~opts.v11
     error('oCC:Options','v12 requires v11=true.');

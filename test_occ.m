@@ -92,6 +92,7 @@ occ_test_pack_v9();
 occ_test_v10();
 occ_test_v11();
 occ_test_v12();
+occ_test_v13();
 bad(@() oCC_train(X,Y,struct('v5',true)));
 fprintf('oCC and EoCC checks passed.\n');
 end
