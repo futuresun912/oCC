@@ -1,27 +1,18 @@
 function Results = Evaluation(Pre_Labels,test_target)
-%EVALUATION Multi-label Evaluation
-%
-%      Syntax:
-% 
-%          [ExactM,HamS,MacroF1,MicroF1] = Evaluation(Pre_Labels,test_target)
-%
-%      Input:
-%
-%          Pre_Labels          L x Nt predicted label matrix           
-%          test_target         L x Nt groundtruth label matrix
-%
-%      Output:
-%
-%          ExactM              Exact-Match
-%          HamS                Hamming-Score
-%          MacroF1             Macro-averaged F1 measure
-%          MicroF1             Micro-averaged F1 measure
-
-    %% Save evalutation results
-    Results = zeros(4,1);
-    Results(1,1) = Exact_match(Pre_Labels,test_target);
-    Results(2,1) = Hamming_score(Pre_Labels,test_target);
-    Results(3,1) = Macro_F1(test_target,Pre_Labels);  
-    Results(4,1) = Micro_F1(test_target,Pre_Labels);
-    
+%EVALUATION Evaluate binary L-by-N predictions against L-by-N targets.
+% Hamming score is the fraction of correct label decisions. A label with
+% no true or predicted positives contributes zero to the macro average.
+validateattributes(Pre_Labels,{'numeric','logical'},{'real','2d','nonempty','binary'});
+validateattributes(test_target,{'numeric','logical'}, ...
+    {'real','binary','size',size(Pre_Labels)});
+p = logical(Pre_Labels);
+y = logical(test_target);
+miss = p ~= y;
+ExactM = (size(y,2)-nnz(any(miss,1)))/size(y,2);
+HamS = (numel(y)-nnz(miss))/numel(y);
+twiceTP = 2*full(sum(p & y,2));
+den = full(sum(p,2)+sum(y,2));
+MacroF1 = mean(twiceTP./max(1,den));
+MicroF1 = sum(twiceTP)/max(1,sum(den));
+Results = [ExactM;HamS;MacroF1;MicroF1];
 end
