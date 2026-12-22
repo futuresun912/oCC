@@ -4,6 +4,11 @@ function m = occ_enhanced(X,Y,o,ensemble)
 % caller's temporary random stream. Landmark selection consumes no draws.
 [n,d] = size(X);
 L = size(Y,2);
+if ~isfield(o,'v13'), o.v13=false; end
+% In a wide binary panel, repeated row gathers of a dense response
+% can dominate out-of-bag training. Keep one sparse training view.
+compactY = o.v13 && L>=128 && nnz(Y)<.08*numel(Y) && nnz(X)==nnz(X==1);
+if compactY, Y=sparse(Y); end
 m.dimension = d;
 m.labels = L;
 m.options = o;
@@ -29,11 +34,11 @@ if ~ensemble
         fit = draw(cut+1:end);
         q = estimate(X(fit,:),Y(fit,:),o,1:d);
         S = occ_response(q,X(val,:),o.ridgeThreshold);
-        prior = mean(Y(fit,:),1)';
+        prior = full(mean(Y(fit,:),1))';
         force = all(any(Y(fit,:),2));
         % Binary calibration consults templates only for L <= 256.
         if ~o.v10 || L<=256 || nnz(X)~=nnz(X==1)
-            [sets,support] = occ_templates(Y(fit,:));
+            [sets,support] = occ_templates(full(Y(fit,:)));
         end
         rng(o.seed,'twister');
     end
@@ -104,6 +109,10 @@ else
         end
     end
 end
+if compactY
+    % Use dense labels again for holdout decoding and calibration.
+    Y=full(Y);
+end
 rule = struct('bonus',0,'threshold',o.ridgeThreshold,'exponent',0,'validationRows',numel(val));
 if compact
     m.margin = occ_margin(X,Y,o);
@@ -165,7 +174,14 @@ if o.v8 && ~isempty(val) && L<=256
     end
 end
 if o.v12 && ~isempty(val) && nnz(X)==nnz(X==1)
-    rule = occ_balance_v12(S,logical(Y(val,:)'),prior,rule);
+    if o.v13 && sum(prior)>1.5
+        rule = occ_balance_v13(S,logical(Y(val,:)'),prior,rule,ensemble);
+    else
+        rule = occ_balance_v12(S,logical(Y(val,:)'),prior,rule);
+        if o.v13 && mean(prior)<.04 && ~all(any(Y,2)) && nnz(X)>n*sqrt(d)/2
+            rule = occ_text_v13(rule,S,logical(Y(val,:)'),prior,ensemble);
+        end
+    end
 end
 keep = all(any(Y,2));
 if isfield(rule,'allowEmpty') && rule.allowEmpty, keep = false; end
@@ -258,14 +274,20 @@ if o.v8, q.v8=true; end
 if o.v9, q.v9=true; end
 if o.v10, q.v10=true; end
 q.sampleCount = n;
-q.prior = mean(Y,1)';
+q.prior = full(mean(Y,1))';
 q.featureBudget = round(o.M*d);
 q.parentBudget = round(o.k*L);
 q.bias = q.prior;
 q.effects = cell(1,L);
 q.info = repmat({struct('converged',true,'iterations',0)},1,L);
 binary = nnz(X)==nnz(X==1);
-if binary && nnz(X)<.18*numel(X), X = sparse(X); end
+% Avoid a nearly full sparse Gram product on dense indicator text.
+% Integer products stay exact. Cap the extra dense design at 32 MiB.
+if o.v13 && binary && numel(X)<=2^22 && nnz(X)>=.15*numel(X)
+    X=full(X);
+elseif binary && nnz(X)<.18*numel(X)
+    X=sparse(X);
+end
 q.kernel = ~binary && L<=32 && q.featureBudget>0;
 q.center = [];
 q.scale = [];

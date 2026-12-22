@@ -65,7 +65,12 @@ for j=q.order
         % Use the strongest ranked inputs, never an arbitrary prefix
         % of an unranked full-feature request.
         minority=round(n*min(q.prior(j),1-q.prior(j)));
-        limit=ceil(48*sqrt(minority));
+        scaleM=48;
+        % Most masks in a multi-positive problem are learned from
+        % imbalanced targets. Use a smaller support-scaled cap, with
+        % more room for the full chain than a subspace member.
+        if o.v13 && ~small, scaleM=24-4*double(o.subspaceEnsemble); end
+        limit=ceil(scaleM*sqrt(minority));
         if limit<numel(f)
             f=f(1:limit);
             q.features{j}=f;
@@ -160,11 +165,14 @@ if o.v12 && sparseTarget && o.subspaceEnsemble
     % response well despite having access to only some indicators.
     q.weight=q.weight.^2;
 end
-if o.v12 && ~sparseTarget && ~thin
+if o.v12 && ~sparseTarget && ~thin && (~o.v13 || small || mean(q.prior)<=.04)
     % Normalize the affine response by the observed row length *inside*
     % the node's mask. Only nonzero direct coefficients contribute.
     % Store one scalar per node. Recover its support from W at prediction.
     q.meanLength=max(1,mu(1:d)*double(W~=0));
 end
 q.W=W;
+if o.v13 && small && ~thin && M<d && nnz(Y)<.04*numel(Y) && ~all(any(Y,2))
+    q=occ_text_v13(q,X,Y);
+end
 end
