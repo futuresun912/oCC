@@ -14,9 +14,10 @@ if nargin<5, splitMode='native'; end
 if nargin<1, dataDir='prepared'; end
 if nargin<2, outDir='runs'; end
 if nargin<3, variant='native'; end
-variant = validatestring(variant,{'native','eauto','fast','tuned','enhance','ensemble','v4','ev4','strict','estrict','v5','ev5','strict5','estrict5','strict6','estrict6','strict7','estrict7','soft7','esoft7','soft8','esoft8','soft9','esoft9','soft10','esoft10','quick6','equick6','order','feature','both','soft11','esoft11','soft12','esoft12'});
+variant = validatestring(variant,{'native','eauto','fast','tuned','enhance','ensemble','v4','ev4','strict','estrict','v5','ev5','strict5','estrict5','strict6','estrict6','strict7','estrict7','soft7','esoft7','soft8','esoft8','soft9','esoft9','soft10','esoft10','quick6','equick6','order','feature','both','soft11','esoft11','soft12','esoft12','soft13','esoft13'});
 requested=variant;
-useV12=strcmp(variant(end-1:end),'12');
+useV13=strcmp(variant(end-1:end),'13');
+useV12=useV13 || strcmp(variant(end-1:end),'12');
 useV11=useV12 || strcmp(variant(end-1:end),'11');
 if useV11, variant=[variant(1:end-2) '10']; end
 switch variant
@@ -53,6 +54,7 @@ end
 if nargin>=4 && ~isempty(datasets), names=datasets; end
 if useV11, opts.v11=true; end
 if useV12, opts.v12=true; end
+if useV13, opts.v13=true; end
 variant=requested;
 if ~isempty(outDir), outDir=fullfile(outDir,['oCC_' variant]); end
 R = zeros(numel(names),6);
